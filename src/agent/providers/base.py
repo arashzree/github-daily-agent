@@ -44,7 +44,7 @@ class AIProvider(Protocol):
         ...
 
 
-# Sent as Ollama's `format`; kept explicit (no $defs) so the model sees a flat schema.
+# Sent as Ollama's `format` and Gemini's response schema; kept explicit (no $defs) so the model sees a flat schema.
 SUMMARY_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {

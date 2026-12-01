@@ -4,6 +4,7 @@ import logging
 
 from agent.config import Config
 from agent.providers.base import Activity, AIError, AIProvider, RemainingItem, Summary
+from agent.providers.gemini import GeminiProvider
 from agent.providers.ollama import OllamaProvider
 
 log = logging.getLogger(__name__)
@@ -12,6 +13,8 @@ MAX_ATTEMPTS = 2  # one retry on invalid output, then give up
 
 
 def make_provider(config: Config) -> AIProvider:
+    if config.ai_provider == "gemini":
+        return GeminiProvider(config.ai_model, config.output_language)
     if config.ai_provider == "ollama":
         return OllamaProvider(config.ai_model, config.output_language)
     raise ValueError(f"unknown ai_provider: {config.ai_provider!r}")

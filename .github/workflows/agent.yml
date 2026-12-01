@@ -34,11 +34,17 @@ jobs:
       - name: Install agent
         run: pip install -r requirements.txt -e .
 
+      - name: Read AI provider
+        id: cfg
+        run: echo "provider=$(jq -r .ai_provider config.json)" >> "$GITHUB_OUTPUT"
+
+      # Ollama steps run only when config.json selects it; Gemini needs no setup.
       # Setup proven in the T1 spike (docs/API_NOTES.md): run `ollama serve`
       # ourselves and pull fresh every run (no cache).
       # Step timeouts fail the step (so the failure report below runs); a job
       # timeout would cancel the job and skip it.
       - name: Install Ollama
+        if: steps.cfg.outputs.provider == 'ollama'
         timeout-minutes: 6
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
@@ -47,6 +53,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf localhost:11434/api/version && break; sleep 1; done
 
       - name: Pull model
+        if: steps.cfg.outputs.provider == 'ollama'
         timeout-minutes: 5
         run: ollama pull "$(jq -r .ai_model config.json)"
 
@@ -55,6 +62,7 @@ jobs:
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
           TODOIST_API_TOKEN: ${{ secrets.TODOIST_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # Only the nightly schedule writes by default. A manual run writes only
           # when dry_run is explicitly unchecked.
           DRY_RUN: ${{ github.event_name != 'schedule' && inputs.dry_run != false }}
@@ -68,7 +76,7 @@ jobs:
           fi
 
       - name: Ollama server log
-        if: always()
+        if: always() && steps.cfg.outputs.provider == 'ollama'
         run: tail -n 50 ollama.log || true
 
       # Plain curl, so it still works when an earlier step (e.g. Python setup) failed.
