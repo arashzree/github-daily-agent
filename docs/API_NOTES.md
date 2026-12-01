@@ -159,11 +159,11 @@ OK
 
 ## Other hosted providers — blocked
 
-Gemini, Groq and NVIDIA are blocked for the owner's account/region
-(reported by the owner, not re-tested in this spike). So no hosted LLM
-API is used.
+Groq and NVIDIA are blocked for the owner's account/region (reported by
+the owner, not re-tested). Gemini was reported blocked too, but it works
+now; see the next section.
 
-## Ollama (local, inside GitHub Actions) — CHOSEN
+## Ollama (local, inside GitHub Actions) — fallback provider
 
 Workflow: `.github/workflows/models-spike.yml` (manual trigger), script:
 `scripts/ollama_spike.py`. Both were removed in T5 once `agent.yml`
@@ -265,3 +265,41 @@ gemma4:e4b
 - Downloading Actions logs from the dev machine needs the VPN proxy:
   `results-receiver.actions.githubusercontent.com` and
   `*.blob.core.windows.net` are unreachable directly.
+
+## Gemini (hosted REST) — DEFAULT
+
+Verified live 2026-12-02, locally and in Actions (run 46748301459).
+The docs moved from `ai.google.dev` to `aistudio.google.com/docs`.
+
+```
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+x-goog-api-key: $GEMINI_API_KEY        (header only, never in the URL)
+{"systemInstruction": {"parts": [{"text": <system prompt>}]},
+ "contents": [{"role": "user", "parts": [{"text": <activity>}]}],
+ "generationConfig": {
+   "temperature": 0,
+   "thinkingConfig": {"thinkingLevel": "minimal"},
+   "responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": <SUMMARY_SCHEMA>}}}}
+```
+
+- Same `SUMMARY_SCHEMA` as Ollama; `ai.py` still validates with pydantic.
+- Response text: `candidates[0].content.parts[*].text` (skip parts with
+  `"thought": true`). Usage: `usageMetadata.promptTokenCount` /
+  `candidatesTokenCount`. A blocked prompt has no `candidates`.
+- Result: 563 prompt / ~172 output tokens, 0.9-1.3 s per call. The whole
+  Actions job took ~17 s (no Ollama setup).
+- Thinking: Gemini 3 Flash/Flash-Lite can't fully turn thinking off;
+  `minimal` is the lowest. `gemini-3.8-flash` has no `minimal` (low+).
+  `thinkingBudget` is for 2.5 models; don't send both (400).
+- Errors: 429 = `RESOURCE_EXHAUSTED` (RPM/TPM/RPD; per project, RPD resets
+  at midnight Pacific). The docs document no `retryDelay`, so the client
+  uses plain backoff: retry 429/5xx/timeouts, 4 tries, 2/4/8 s.
+- Models (docs, 2026-12-02): free-tier stable Flash IDs are
+  `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`,
+  `gemini-3.1-flash-lite` (shutdown no earlier than 2027-05-07).
+  `gemini-2.5-flash` shut down 2026-12-01.
+- Free-tier data may be used by Google to improve its products.
+
+Fallback check (2026-12-02, run 46748475578, `ai_provider: ollama` on a
+temp branch): `dry_run` succeeded, full job 2 m 55 s (Ollama install 54 s,
+pull 33 s, inference 64 s), `Plan: 6 action(s)`. Gemini run: ~17 s.

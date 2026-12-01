@@ -4,8 +4,9 @@
 - **Separate agent repo** — reusable, portfolio piece.
 - ~~GitHub Models~~ — dropped: fully retired 2026-07-30 (see
   `docs/API_NOTES.md`).
-- **Local LLM via Ollama inside GitHub Actions** — hosted LLM providers
-  (Gemini, Groq, NVIDIA) are blocked for the owner's account/region. The
+- **Local LLM via Ollama inside GitHub Actions** (now the fallback, see the
+  Gemini decision below) — originally hosted LLM providers
+  (Gemini, Groq, NVIDIA) were blocked for the owner's account/region. The
   model runs on the CPU runner via Ollama's native API
   (`POST http://localhost:11434/api/chat`). No API key and no cost. Slower, and
   output quality is capped by what fits a 16 GB CPU runner. Side benefits:
@@ -43,3 +44,18 @@
 - **Keepalive workflow** — GitHub disables schedules in public repos after
   60 days without repo activity. The agent only reads, so a monthly job
   re-enables `agent.yml` (and itself) via the API.
+- **Gemini is the default AI provider** (2026-12-02) — Gemini turned out to
+  work from the owner's account, so it replaces Ollama as the default.
+  Reason: faster and better summaries and no Ollama install/pull in CI
+  (~17 s total job vs. ~3 min with Ollama). Plain REST via `requests`, no SDK. Key from
+  `GEMINI_API_KEY` (repo secret). Trade-off: repo activity (commit
+  messages, issue titles/bodies) is now sent to Google, and on the free tier
+  Google may use it to improve its products. Ollama stays selectable.
+- **Model: `gemini-3.5-flash-lite`** — free of charge, no shutdown announced.
+  `gemini-3.8-flash` is also free but doubles its paid price on 2027-01-01
+  and has no `minimal` thinking level; `gemini-2.5-flash` shut down
+  2026-12-01. Revisit if a stable Flash-Lite is retired.
+- **Switching providers** — set both `ai_provider` and `ai_model` in
+  `config.json` (e.g. `ollama` + `qwen3.5:9b`). `agent.yml` reads
+  `ai_provider` and skips the Ollama install/pull/log steps unless it is
+  `ollama`. There is no automatic fallback at run time.

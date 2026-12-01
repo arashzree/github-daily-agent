@@ -86,8 +86,8 @@ behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
    |---|---|---|
    | `target_repo` | — | `owner/name` of the repo to watch |
    | `timezone` | — | IANA zone used for "today" / "tomorrow", e.g. `Asia/Tehran` |
-   | `ai_provider` | — | `ollama` (only provider so far) |
-   | `ai_model` | — | Ollama model tag, e.g. `qwen3.5:9b` |
+   | `ai_provider` | — | `gemini` (default) or `ollama` |
+   | `ai_model` | — | Gemini model ID (e.g. `gemini-3.5-flash-lite`) or Ollama tag (e.g. `qwen3.5:9b`) |
    | `output_language` | `en` | `en` or `fa` for task titles and recap |
    | `task_sink` | — | `todoist` (only sink so far) |
    | `todoist_project` | — | Project name; created on first write if missing |
@@ -111,6 +111,7 @@ behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
    ```bash
    gh secret set GH_PAT
    gh secret set TODOIST_API_TOKEN
+   gh secret set GEMINI_API_KEY   # only needed when ai_provider is gemini
    ```
 
 6. **Try it**: Actions → **agent** → Run workflow. `dry_run` is checked by
@@ -127,7 +128,7 @@ Requires Python 3.12+ and, for a full run, [Ollama](https://ollama.com).
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt -e .
-cp .env.example .env          # fill in GH_PAT and TODOIST_API_TOKEN
+cp .env.example .env          # fill in GH_PAT, TODOIST_API_TOKEN and GEMINI_API_KEY
 
 python -m agent.github_client  # what the agent sees from GitHub
 ollama pull qwen3.5:9b         # with `ollama serve` running
