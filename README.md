@@ -80,11 +80,12 @@ behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
 
 1. **Fork** this repo, then enable workflows in your fork's **Actions** tab
    (forks start with them disabled).
-2. **Edit `config.json`**. At minimum, set `target_repo`:
+2. **Edit `config.json`**. At minimum, set `repos`:
 
    | Field | Default | Meaning |
    |---|---|---|
-   | `target_repo` | — | `owner/name` of the repo to watch |
+   | `repos` | — | List of `owner/name` repos to watch, e.g. `["me/api", "me/web"]`. Duplicates are dropped; an empty list is an error |
+   | `max_repos` | `10` | Cap on `repos`; a longer list is an error |
    | `timezone` | — | IANA zone used for "today" / "tomorrow", e.g. `Asia/Tehran` |
    | `ai_provider` | — | `gemini` (default) or `ollama` |
    | `ai_model` | — | Gemini model ID (e.g. `gemini-3.5-flash-lite`) or Ollama tag (e.g. `qwen3.5:9b`) |
@@ -96,9 +97,23 @@ behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
    | `max_issues` | `30` | Cap on open and on recently closed issues |
    | `issue_body_chars` | `300` | Issue bodies are truncated to this |
 
+   Example:
+
+   ```json
+   {
+     "repos": ["arashzree/github-daily-agent", "arashzree/Regulars"],
+     "todoist_project": "Daily Agent"
+   }
+   ```
+
+   Repos are processed one after another into the same Todoist project; new
+   task titles are prefixed `[repo-name]`. If one repo fails (404, no PAT
+   access, bad AI output) the others still run and the run exits non-zero.
+   Removing a repo from the list leaves its existing tasks alone.
+
 3. **Create a fine-grained GitHub PAT**
    (Settings → Developer settings → Fine-grained tokens):
-   - Repository access: **Only select repositories** → your `target_repo`
+   - Repository access: **Only select repositories** → every repo in `repos`
    - Repository permissions: **Contents: Read-only**, **Issues: Read-only**
      (Metadata: Read-only is added automatically)
 

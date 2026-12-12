@@ -59,3 +59,23 @@
   `config.json` (e.g. `ollama` + `qwen3.5:9b`). `agent.yml` reads
   `ai_provider` and skips the Ollama install/pull/log steps unless it is
   `ollama`. There is no automatic fallback at run time.
+- **Multiple repos via `repos` list** (#7) — `target_repo` is replaced by
+  `repos` (no alias). Entries must be `owner/name`; duplicates are dropped
+  (order kept); an empty list, a bad entry, or more than `max_repos`
+  (default 10) fails at load time rather than being truncated silently.
+  Repos run sequentially into one Todoist project ("Daily Agent"): no
+  parallelism, so rate limits and the free-tier AI quota stay predictable.
+- **Failure isolation per repo** — each repo's fetch → AI → plan → execute
+  is wrapped separately; a failure is logged with the repo name, the rest
+  continue, and the run exits 1 at the end so the failure-alert step fires.
+  The plan is built before any write, so a repo that fails earlier writes
+  nothing. A Todoist error mid-`execute` can still leave that repo partly
+  written; the next run completes it (dedupe by marker).
+- **Task titles prefixed `[repo-name]`** (name only) for new tasks. Dedupe
+  markers already contain `owner/repo`, so issue #N in two repos never
+  collides; existing unprefixed tasks keep their titles and still dedupe.
+- **Quiet repos** — no commits and no open issues means no AI call and no
+  summary task. Recently closed issues are still synced (their tasks get
+  closed) using an empty summary, since that needs no AI.
+- **Removed repos** — tasks of a repo dropped from `repos` are left
+  untouched (not closed or deleted).
