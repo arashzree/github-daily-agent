@@ -134,7 +134,7 @@ def test_rule1_open_issue_without_task_is_created_due_tomorrow() -> None:
     assert len(plan) == 1
     action = plan[0]
     assert (action.kind, action.due, action.marker) == ("create", TOMORROW, "[gh-agent:owner/repo#1]")
-    assert action.content == "کار 1 (#1)"
+    assert action.content == "[repo] کار 1 (#1)"
     assert action.description == f"https://github.com/{REPO}/issues/1\n\n[gh-agent:owner/repo#1]"
 
 
@@ -168,7 +168,7 @@ def test_rule5_summary_created_once_per_day_due_tomorrow() -> None:
     assert len(plan) == 1
     action = plan[0]
     # Title keeps the activity date; due tomorrow so it shows in the morning.
-    assert action.content == "Done on 2026-09-27"
+    assert action.content == "[repo] Done on 2026-09-27"
     assert action.description == "- Add client\n- Fix CI\n\n[gh-agent:owner/repo:summary:2026-09-27]"
     assert action.due == TOMORROW
 
@@ -179,7 +179,7 @@ def test_rule5_summary_created_once_per_day_due_tomorrow() -> None:
 
 def test_rule5_summary_title_in_persian() -> None:
     plan = build_plan(activity(), summary(done=["الف"]), state(), TODAY, "fa")
-    assert plan[0].content == "کارهای انجام‌شده 2026-09-27"
+    assert plan[0].content == "[repo] کارهای انجام‌شده 2026-09-27"
     assert plan[0].marker == summary_marker(REPO, TODAY)
 
 
@@ -214,11 +214,11 @@ def test_execute_creates_missing_project_first() -> None:
     st = load_state(todoist, "Daily Agent", NOW)  # type: ignore[arg-type]
     assert st.id is None
     execute(todoist, st, build_plan(activity([1]), summary([1]), st, TODAY))  # type: ignore[arg-type]
-    assert todoist.writes == ["create_project Daily Agent", "create کار 1 (#1)"]
+    assert todoist.writes == ["create_project Daily Agent", "create [repo] کار 1 (#1)"]
 
 
 def test_format_plan_lists_actions() -> None:
     text = format_plan(build_plan(activity([1]), summary([1], done=["الف"]), state(), TODAY))
     assert text.startswith("Plan: 2 action(s)")
-    assert "+ create  کار 1 (#1)  (due 2026-09-28)" in text
+    assert "+ create  [repo] کار 1 (#1)  (due 2026-09-28)" in text
     assert "- الف" in text

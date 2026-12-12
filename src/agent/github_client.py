@@ -173,11 +173,11 @@ class GitHubClient:
 
 
 def main() -> None:
-    """Manual check: print a summary of recent activity in the target repo."""
+    """Manual check: print a summary of recent activity in the first configured repo."""
     config = load_config()
     client = GitHubClient.from_config(config, require_env("GH_PAT"))
     since = datetime.now(UTC) - timedelta(hours=config.lookback_hours)
-    repo = config.target_repo
+    repo = config.repos[0]
     try:
         commits = client.fetch_commits(repo, since)
         open_issues = client.fetch_open_issues(repo)
