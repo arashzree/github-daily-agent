@@ -1,12 +1,14 @@
 """Loads and validates config.json plus environment-provided secrets."""
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+REPO_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.json"
 
 Language = Literal["en", "fa"]
@@ -17,7 +19,7 @@ class Config(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    target_repo: str = Field(pattern=r"^[\w.-]+/[\w.-]+$")
+    repos: list[str]
     timezone: str
     ai_provider: str
     ai_model: str
@@ -29,6 +31,22 @@ class Config(BaseModel):
     max_commits: int = Field(default=50, gt=0)
     max_issues: int = Field(default=30, gt=0)
     issue_body_chars: int = Field(default=300, ge=0)
+    max_repos: int = Field(default=10, gt=0)
+
+    @model_validator(mode="after")
+    def _check_repos(self) -> "Config":
+        """Validate `owner/name` format, drop duplicates (keeping order), enforce the cap."""
+        bad = [r for r in self.repos if not REPO_RE.match(r)]
+        if bad:
+            raise ValueError(f"repos: not in owner/name format: {bad}")
+        unique = list(dict.fromkeys(self.repos))
+        if not unique:
+            raise ValueError("repos: list is empty; add at least one owner/name")
+        if len(unique) > self.max_repos:
+            raise ValueError(f"repos: {len(unique)} repos exceeds max_repos={self.max_repos}")
+        # Frozen model: bypass __setattr__ to store the deduplicated list.
+        object.__setattr__(self, "repos", unique)
+        return self
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:

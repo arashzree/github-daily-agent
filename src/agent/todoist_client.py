@@ -59,6 +59,11 @@ def summary_marker(repo: str, day: date) -> str:
     return f"[gh-agent:{repo}:summary:{day.isoformat()}]"
 
 
+def title_prefix(repo: str) -> str:
+    """`[name]` for new task titles: repo name only, no owner."""
+    return f"[{repo.split('/', 1)[1]}]"
+
+
 def _to_task(item: dict[str, Any]) -> Task:
     due = item.get("due")
     return Task(
@@ -196,8 +201,12 @@ def build_plan(
     4. Task completed in Todoist while the issue is still open → leave it.
     5. Non-empty `done` and no summary task for today → create one, due tomorrow
        so it shows up in the morning. Its title and marker keep today's date.
+
+    Every new task title starts with `[<repo-name>]`; markers carry owner/repo,
+    so the same issue number in two repos never collides.
     """
     repo = activity.repo
+    prefix = title_prefix(repo)
     tomorrow = today + timedelta(days=1)
     open_by_marker: dict[str, Task] = {}
     for task in state.open_tasks:
@@ -220,7 +229,7 @@ def build_plan(
                 Action(
                     kind="create",
                     marker=marker,
-                    content=f"{item.title} (#{item.issue})",
+                    content=f"{prefix} {item.title} (#{item.issue})",
                     description=f"{urls.get(item.issue, '')}\n\n{marker}".strip(),
                     due=tomorrow,
                 )
@@ -239,7 +248,7 @@ def build_plan(
             Action(
                 kind="create",
                 marker=marker,
-                content=SUMMARY_TITLES[language].format(date=today.isoformat()),
+                content=f"{prefix} {SUMMARY_TITLES[language].format(date=today.isoformat())}",
                 description=f"{bullets}\n\n{marker}",
                 due=tomorrow,
             )
