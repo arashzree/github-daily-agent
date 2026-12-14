@@ -10,6 +10,7 @@ from agent import ai
 from agent.config import Config, load_config, require_env
 from agent.github_client import GitHubClient
 from agent.providers.base import Activity, AIProvider, Summary
+from agent.redaction import configure_logging, in_ci
 from agent.todoist_client import (
     TodoistClient,
     build_plan,
@@ -69,7 +70,7 @@ def run_repo(
 
     today = now.astimezone(ZoneInfo(config.timezone)).date()
     plan = build_plan(activity, summary, state, today, config.output_language)
-    print(f"=== {repo} ===\n{format_plan(plan)}", flush=True)
+    print(f"=== {repo} ===\n{format_plan(plan, redact=in_ci())}", flush=True)
 
     if dry_run:
         log.info("[%s] dry run: nothing written to Todoist", repo)
@@ -105,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent", description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print the plan, don't write to Todoist")
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configure_logging()
 
     try:
         config = load_config()
