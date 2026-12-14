@@ -101,7 +101,7 @@ behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
 
    ```json
    {
-     "repos": ["arashzree/github-daily-agent", "arashzree/Regulars"],
+     "repos": ["arashzree/github-daily-agent", "owner/example-repo"],
      "todoist_project": "Daily Agent"
    }
    ```
