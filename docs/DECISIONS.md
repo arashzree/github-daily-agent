@@ -79,3 +79,11 @@
   closed) using an empty summary, since that needs no AI.
 - **Removed repos** — tasks of a repo dropped from `repos` are left
   untouched (not closed or deleted).
+- **Redacted logs in Actions** (#9) — this repo is public, so its workflow
+  logs are too, while the agent reads private repos. With
+  `GITHUB_ACTIONS=true` the plan prints only `owner/repo`, issue numbers,
+  counts and action types (create / roll / close), and exceptions log their
+  type only (API errors can echo issue text). Local runs keep the detailed
+  plan. Redaction is by construction (`format_plan(redact=True)` and
+  `CIFormatter`) rather than by scrubbing. Not done, by choice: git history
+  is not rewritten and old runs are not deleted; the owner decides on those.

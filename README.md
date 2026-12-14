@@ -153,6 +153,15 @@ pytest -q                      # unit tests, no network
 ruff check .
 ```
 
+## What is logged
+
+Workflow logs of a public repo are public, and the agent may read private
+repos. So when `GITHUB_ACTIONS=true` the log contains only `owner/repo`,
+issue numbers, counts and action types (`create`, `close`, `roll`) and
+never issue titles or bodies, commit messages, task titles or summary
+text. Errors show the exception type only, since API error bodies can echo
+content. Local runs print the full plan. See `src/agent/redaction.py`.
+
 ## Limitations
 
 - **CPU inference.** A nightly run takes about 3–4 minutes, 1–2 of them

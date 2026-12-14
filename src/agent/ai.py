@@ -31,7 +31,7 @@ def summarize(provider: AIProvider, activity: Activity) -> Summary:
         except AIError as exc:
             if attempt == MAX_ATTEMPTS:
                 raise
-            log.warning("AI attempt %d failed (%s); retrying once", attempt, exc)
+            log.warning("AI attempt %d failed (%s); retrying once", attempt, type(exc).__name__)
             continue
         return reconcile(summary, activity)
     raise AssertionError("unreachable")

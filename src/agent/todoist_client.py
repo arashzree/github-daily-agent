@@ -171,7 +171,7 @@ class ProjectState:
 def load_state(client: TodoistClient, project_name: str, now: datetime) -> ProjectState:
     project_id = client.find_project(project_name)
     if project_id is None:
-        log.info("Todoist project %r not found; it will be created on the first write", project_name)
+        log.info("Todoist project not found; it will be created on the first write")
         return ProjectState(project_name, None, [], [])
     return ProjectState(
         project_name,
@@ -256,9 +256,25 @@ def build_plan(
     return plan
 
 
-def format_plan(plan: list[Action]) -> str:
+def _issue_ref(marker: str) -> str:
+    """`#N` for an issue marker, `summary` for a daily-summary marker. No titles."""
+    match = re.search(r"#(\d+)\]$", marker)
+    return f"#{match.group(1)}" if match else "summary"
+
+
+def format_plan(plan: list[Action], *, redact: bool = False) -> str:
+    """Human-readable plan. `redact` (used in CI, where logs are public) drops
+    every title, description and summary bullet: only counts, action types and
+    issue numbers remain."""
     if not plan:
         return "Plan: 0 actions"
+    if redact:
+        kinds = {"create": "create", "update_due": "roll", "close": "close"}
+        counts = {label: sum(1 for a in plan if a.kind == kind) for kind, label in kinds.items()}
+        summary = ", ".join(f"{n} {label}" for label, n in counts.items() if n)
+        lines = [f"Plan: {len(plan)} action(s): {summary}"]
+        lines += [f"  {kinds[a.kind]} {_issue_ref(a.marker)}" for a in plan]
+        return "\n".join(lines)
     lines = [f"Plan: {len(plan)} action(s)"]
     for action in plan:
         if action.kind == "create":
@@ -276,7 +292,7 @@ def execute(client: TodoistClient, state: ProjectState, plan: list[Action]) -> N
         return
     if state.id is None:
         state.id = client.create_project(state.name)
-        log.info("created Todoist project %r", state.name)
+        log.info("created Todoist project")
     for action in plan:
         if action.kind == "create":
             assert action.due is not None
@@ -287,4 +303,4 @@ def execute(client: TodoistClient, state: ProjectState, plan: list[Action]) -> N
         else:
             assert action.task_id
             client.close_task(action.task_id)
-        log.info("done: %s %s", action.kind, action.marker)
+        log.info("done: %s %s", action.kind, _issue_ref(action.marker))
