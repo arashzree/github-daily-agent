@@ -25,7 +25,7 @@
 - **Pluggable providers** — swap to Claude API / Motion / Notion later via
   config, without rewriting orchestration.
 - **Dedupe via marker in task description** — avoids needing a database.
-- **Target switched to `arashzree/Regulars`** (2026-09-27, from dogfooding its own repo) for the T7 3-night live test.
+- **Target switched to `owner/example-repo`** (2026-09-27, from dogfooding its own repo) for the T7 3-night live test.
 - **English output by default** (`output_language`: `en` | `fa`) — the
   first Persian runs read awkwardly (technical terms were translated, e.g.
   "client" became "customer"). The prompt now keeps technical terms as-is
