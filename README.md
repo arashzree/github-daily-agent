@@ -1,25 +1,26 @@
 # github-daily-agent
 
 A nightly agent that turns a GitHub repo's activity into a Todoist to-do list.
-Every night a GitHub Actions job reads the day's commits and issues, and a
-local LLM (running *inside* the Actions runner via Ollama) turns them into
-short task titles and a daily recap. The agent then syncs them into Todoist:
-one task per open issue, a "Done on <date>" summary, and closed issues
-checked off. It runs for $0, needs no server or database, and running it
-twice changes nothing.
+Every night a GitHub Actions job reads the day's commits and issues from one
+or more repos, and an LLM turns them into short task titles and a daily
+recap. The LLM is Gemini by default; Ollama (running *inside* the Actions
+runner) is an optional fallback. The agent then syncs the results into
+Todoist: one task per open issue, a "Done on <date>" summary per repo, and
+closed issues checked off. It runs for $0 on the free tiers, needs no server
+or database, and running it twice changes nothing.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    GH[("GitHub REST API<br/>commits · issues")]
+    GH[("GitHub REST API<br/>commits · issues<br/>one or more repos")]
     TD[("Todoist API v1")]
 
     subgraph runner["GitHub Actions runner · nightly 20:00 UTC"]
         direction LR
-        GC["github_client<br/>fetch + cap"]
+        GC["github_client<br/>fetch + cap, per repo"]
         AI["ai.py<br/>validate + reconcile"]
-        OL["Ollama · qwen3.5:9b<br/>JSON-schema output"]
+        OL["LLM provider<br/>Gemini (default) or Ollama<br/>JSON-schema output"]
         TC["todoist_client<br/>build_plan → execute"]
         GC -->|activity| AI
         AI <-->|prompt / JSON| OL
@@ -65,12 +66,18 @@ output is retried once and then fails the run, so nothing is written.
 Full reasoning is in [docs/DECISIONS.md](docs/DECISIONS.md); verified API
 behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
 
-- **Local LLM in CI (Ollama on the runner).** $0 per run, no API key, and
-  repo activity never goes to a third-party LLM vendor (only the finished
-  tasks go to Todoist). The AI sits behind a small provider interface
-  (`providers/base.py`), so a hosted model can be swapped in via config.
-- **Thinking off + JSON-schema output.** `think: false` made inference
-  about 10× faster; the `format` schema made output shape reliable.
+- **Gemini by default, Ollama as an option.** Gemini's free tier costs $0
+  and a run takes seconds. The trade-off: with Gemini, commit messages
+  (first line), issue titles and issue bodies (truncated to
+  `issue_body_chars`) are sent to Google's API, and on the free tier Google
+  may use prompts to improve its products. For sensitive repos set
+  `ai_provider` to `ollama`, which runs on the Actions runner and sends
+  nothing to a third-party LLM vendor. Both sit behind a small provider
+  interface (`providers/base.py`). See
+  [docs/DECISIONS.md](docs/DECISIONS.md).
+- **Thinking off + JSON-schema output (Ollama).** `think: false` made
+  Ollama inference about 10× faster; the `format` schema made output shape
+  reliable. Gemini uses minimal thinking and a response schema.
 - **Markers instead of a database.** Todoist itself is the state.
 - **Plan, then execute.** Pure planning plus a thin executor; dry-run for free.
 - **Keepalive workflow.** GitHub disables schedules in public repos after
@@ -87,7 +94,7 @@ behavior is in [docs/API_NOTES.md](docs/API_NOTES.md).
    | `repos` | — | List of `owner/name` repos to watch, e.g. `["me/api", "me/web"]`. Duplicates are dropped; an empty list is an error |
    | `max_repos` | `10` | Cap on `repos`; a longer list is an error |
    | `timezone` | — | IANA zone used for "today" / "tomorrow", e.g. `Asia/Tehran` |
-   | `ai_provider` | — | `gemini` (default) or `ollama` |
+   | `ai_provider` | — | `gemini` (what this repo's `config.json` uses) or `ollama`; required |
    | `ai_model` | — | Gemini model ID (e.g. `gemini-3.5-flash-lite`) or Ollama tag (e.g. `qwen3.5:9b`) |
    | `output_language` | `en` | `en` or `fa` for task titles and recap |
    | `task_sink` | — | `todoist` (only sink so far) |
@@ -138,7 +145,8 @@ due today.
 
 ## Local development
 
-Requires Python 3.12+ and, for a full run, [Ollama](https://ollama.com).
+Requires Python 3.12+. [Ollama](https://ollama.com) is only needed when
+`ai_provider` is `ollama`; the default Gemini provider needs `GEMINI_API_KEY`.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -146,7 +154,7 @@ pip install -r requirements.txt -r requirements-dev.txt -e .
 cp .env.example .env          # fill in GH_PAT, TODOIST_API_TOKEN and GEMINI_API_KEY
 
 python -m agent.github_client  # what the agent sees from GitHub
-ollama pull qwen3.5:9b         # with `ollama serve` running
+ollama pull qwen3.5:9b         # only if ai_provider is ollama; keep `ollama serve` running
 python -m agent.main --dry-run # full pipeline, prints the plan only
 
 pytest -q                      # unit tests, no network
@@ -164,22 +172,26 @@ content. Local runs print the full plan. See `src/agent/redaction.py`.
 
 ## Limitations
 
-- **CPU inference.** A nightly run takes about 3–4 minutes, 1–2 of them
-  model inference. Quality is capped by what fits a free 16 GB runner.
+- **Run time depends on the provider.** Gemini: about 17 s for the whole
+  job (measured). Ollama: about 3 minutes, mostly model download and CPU
+  inference; quality is capped by what fits a free 16 GB runner.
 - **Wording varies between runs**, even at temperature 0. Harmless:
   dedupe keys on markers, not titles. Titles are set once, at creation.
 - **Caps.** Busy repos are truncated to the newest 50 commits and 30
   issues so the prompt fits the model's context.
 - **Memory of completed tasks is ~3 months** (Todoist API limit). A task
   you *delete*, rather than complete, is recreated on the next run.
-- **One repo, one sink.** GitHub may also start scheduled runs late at busy
-  times.
+- **One sink.** Only Todoist is supported. GitHub may also start scheduled
+  runs late at busy times.
 
 ## Roadmap
 
-- [ ] Multiple repos per run
+- [x] Multiple repos per run
+- [x] Optional hosted LLM provider (Gemini)
 - [ ] Notion as a second task sink (via `providers/`)
-- [ ] Optional hosted LLM provider
 - [ ] End-to-end test ([#5](https://github.com/arashzree/github-daily-agent/issues/5))
+- [ ] Repo management via PR ([#12](https://github.com/arashzree/github-daily-agent/issues/12))
+- [ ] Prompt-injection tests and threat model ([#13](https://github.com/arashzree/github-daily-agent/issues/13))
+- [ ] Eval harness, Gemini vs Ollama ([#14](https://github.com/arashzree/github-daily-agent/issues/14))
 
 Task status lives in [docs/PLAN.md](docs/PLAN.md).
