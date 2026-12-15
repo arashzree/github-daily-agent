@@ -2,8 +2,9 @@ name: agent
 
 on:
   schedule:
-    # 20:00 UTC = 23:30 Asia/Tehran (UTC+3:30; Iran has no DST since 2022).
-    - cron: "0 20 * * *"
+    # 20:17 UTC = 23:47 Asia/Tehran (UTC+3:30; Iran has no DST since 2022).
+    # Off the top of the hour: GitHub delays or drops :00 triggers under load.
+    - cron: "17 20 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
