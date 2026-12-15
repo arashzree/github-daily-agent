@@ -32,10 +32,12 @@
   and asks for short imperative titles.
 - **Summary task due tomorrow** — like issue tasks, so the day's recap is
   on the list in the morning. Its title keeps the activity date.
-- **Nightly at 20:00 UTC (23:30 Tehran)** — Iran has no DST since 2022, so
+- **Nightly at 20:17 UTC (23:47 Tehran)** — Iran has no DST since 2022, so
   a fixed UTC cron is stable. Scheduled runs write; manual runs default to
   dry-run. A concurrency group prevents overlapping runs creating
-  duplicates.
+  duplicates. Moved from 20:00 to 20:17 (#16): the 2026-12-14 20:00 run never
+  fired, and GitHub documents that top-of-hour scheduled runs may be delayed
+  or dropped under load.
 - **Failure alert via Todoist** — a failed run files "Daily agent failed —
   <run url>" due today, so failures show up where the owner already looks. Uses
   plain `curl` so it works even if Python setup failed; step-level

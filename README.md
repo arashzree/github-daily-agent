@@ -16,7 +16,7 @@ flowchart LR
     GH[("GitHub REST API<br/>commits · issues<br/>one or more repos")]
     TD[("Todoist API v1")]
 
-    subgraph runner["GitHub Actions runner · nightly 20:00 UTC"]
+    subgraph runner["GitHub Actions runner · nightly 20:17 UTC"]
         direction LR
         GC["github_client<br/>fetch + cap, per repo"]
         AI["ai.py<br/>validate + reconcile"]
